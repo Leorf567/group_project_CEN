@@ -7,6 +7,8 @@
 // NOTE: passwords are stored in plain text here because this is a local mock.
 // The real backend must hash them (bcrypt/argon2) and never send them back.
 
+import { apiRequest, saveToken, getToken, clearToken } from './client';
+
 const USERS_KEY = 'momentum.users';
 const SESSION_KEY = 'momentum.session';
 const NETWORK_DELAY_MS = 450;
@@ -97,58 +99,67 @@ function clearSession() {
 }
 
 export async function login({ identifier, password, remember = false }) {
-  await delay();
-  const needle = identifier.trim().toLowerCase();
-  const user = loadUsers().find(
-    (u) => u.email.toLowerCase() === needle || u.username.toLowerCase() === needle
-  );
-  if (!user || user.password !== password) {
-    throw new AuthError('Incorrect email/username or password.');
-  }
-  startSession(user.id, remember);
-  return toPublicUser(user);
+  // the form calls this field "identifier"; the API expects "username"
+  const { token, user } = await apiRequest('/auth/login', {
+    method: 'POST',
+    body: { username: identifier.trim(), password },
+  });
+
+  saveToken(token, remember);
+  // use the username as the display name until the API provides one
+  return { ...user, name: user.name || user.username };
 }
 
-export async function register({ name, username, email, password }) {
-  await delay();
-  const users = loadUsers();
-  if (users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase())) {
-    throw new AuthError('An account with this email already exists.', 'email');
+export async function register({ username, password }) {
+  const cleanUsername = username.trim();
+
+  try {
+    // let the backend create the account and hash the password
+    await apiRequest('/auth/register', {
+      method: 'POST',
+      body: { username: cleanUsername, password },
+    });
+  } catch (error) {
+    if (error.status === 409) {
+      throw new AuthError('That username is taken.', 'username');
+    }
+    throw error;
   }
-  if (users.some((u) => u.username.toLowerCase() === username.trim().toLowerCase())) {
-    throw new AuthError('That username is taken.', 'username');
-  }
-  const user = {
-    id: `u_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    name: name.trim(),
-    username: username.trim(),
-    email: email.trim(),
-    password,
-    // Self-registration always creates members; admins are promoted by an admin.
-    role: ROLES.MEMBER,
-    bio: '',
-    createdAt: new Date().toISOString(),
-  };
-  saveUsers([...users, user]);
-  startSession(user.id, true);
-  return toPublicUser(user);
+
+  // sign in with the new account to get its session token
+  return login({ identifier: cleanUsername, password, remember: true });
 }
 
 export async function logout() {
-  await delay(150);
-  clearSession();
+  try {
+    // send the token while it's still available so the API can revoke it
+    if (getToken()) {
+      await apiRequest('/auth/logout', { method: 'POST' });
+    }
+  } catch (error) {
+    // an expired session is already signed out on the server
+    if (error.status !== 401) throw error;
+  } finally {
+    clearToken();
+    clearSession();
+  }
 }
 
 export async function getCurrentUser() {
-  await delay(200);
-  const session = readSession();
-  if (!session) return null;
-  const user = loadUsers().find((u) => u.id === session.userId);
-  if (!user) {
-    clearSession();
-    return null;
+  if (!getToken()) return null;
+
+  try {
+    // ask the API who owns the saved token when the page reloads
+    const { user } = await apiRequest('/me');
+    return { ...user, name: user.name || user.username };
+  } catch (error) {
+    if (error.status === 401) {
+      clearToken();
+      return null;
+    }
+
+    throw error;
   }
-  return toPublicUser(user);
 }
 
 export async function updateProfile(userId, changes) {
