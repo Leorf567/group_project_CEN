@@ -39,7 +39,9 @@ export default function AppLayout() {
         </Link>
         <nav className="topbar__nav">
           <NavLink to="/dashboard">Dashboard</NavLink>
-          <NavLink to="/profile">Profile</NavLink>
+          <NavLink to="/board">Board</NavLink>
+          <NavLink to="/feed">Feed</NavLink>
+          <NavLink to="/friends">Friends</NavLink>
           {isAdmin && <NavLink to="/admin">Admin</NavLink>}
         </nav>
         <div className="menu" ref={menuRef}>
@@ -50,13 +52,13 @@ export default function AppLayout() {
             aria-expanded={menuOpen}
             aria-label="Account menu"
           >
-            <Avatar name={user.name} size={34} />
+            <Avatar name={user.username} size={34} />
           </button>
           {menuOpen && (
             <div className="menu__popover" role="menu">
               <div className="menu__who">
-                <strong>{user.name}</strong>
-                <span>@{user.username}</span>
+                <strong>@{user.username}</strong>
+                <span className="role-text">{user.role}</span>
               </div>
               <Link to="/profile" role="menuitem" className="menu__item" onClick={() => setMenuOpen(false)}>
                 <UserIcon /> Your profile

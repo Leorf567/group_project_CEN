@@ -2,19 +2,24 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import FormField from '../components/FormField';
-import { AlertIcon, LockIcon, MailIcon } from '../components/Icons';
+import { AlertIcon, AtIcon, LockIcon } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
 import { validateLogin } from '../utils/validation';
 
-const DEMO_ACCOUNTS = [
-  { label: 'Admin', identifier: 'admin', password: 'Admin123!' },
-  { label: 'Member', identifier: 'member', password: 'Member123!' },
-];
+// Accounts from `npm run db:seed` (backend/scripts/seed.ts), using the
+// SEED_PASSWORD from backend/.env.example. Hidden in production builds.
+const DEMO_ACCOUNTS =
+  process.env.NODE_ENV === 'production'
+    ? []
+    : [
+        { label: 'Admin', username: 'admin_reda', password: 'zebitans123' },
+        { label: 'Member', username: 'nick', password: 'zebitans123' },
+      ];
 
 export default function Login() {
   const { login } = useAuth();
 
-  const [form, setForm] = useState({ identifier: '', password: '', remember: true });
+  const [form, setForm] = useState({ username: '', password: '', remember: true });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -55,14 +60,14 @@ export default function Login() {
 
       <form className="form" onSubmit={handleSubmit} noValidate>
         <FormField
-          label="Email or username"
-          icon={MailIcon}
-          name="identifier"
+          label="Username"
+          icon={AtIcon}
+          name="username"
           autoComplete="username"
-          placeholder="you@example.com"
-          value={form.identifier}
-          onChange={update('identifier')}
-          error={errors.identifier}
+          placeholder="your_username"
+          value={form.username}
+          onChange={update('username')}
+          error={errors.username}
           autoFocus
         />
         <FormField
@@ -79,7 +84,7 @@ export default function Login() {
             <button
               type="button"
               className="link-button"
-              onClick={() => setFormError('Password reset will be available once the backend is live.')}
+              onClick={() => setFormError('Password reset isn’t available yet. Ask an admin for help.')}
             >
               Forgot password?
             </button>
@@ -96,25 +101,27 @@ export default function Login() {
         </button>
       </form>
 
-      <div className="demo">
-        <span className="demo__label">Try a demo account</span>
-        <div className="demo__buttons">
-          {DEMO_ACCOUNTS.map((acct) => (
-            <button
-              key={acct.label}
-              type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={() => {
-                setForm((f) => ({ ...f, identifier: acct.identifier, password: acct.password }));
-                setErrors({});
-                setFormError('');
-              }}
-            >
-              {acct.label}
-            </button>
-          ))}
+      {DEMO_ACCOUNTS.length > 0 && (
+        <div className="demo">
+          <span className="demo__label">Try a demo account</span>
+          <div className="demo__buttons">
+            {DEMO_ACCOUNTS.map((acct) => (
+              <button
+                key={acct.label}
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => {
+                  setForm((f) => ({ ...f, username: acct.username, password: acct.password }));
+                  setErrors({});
+                  setFormError('');
+                }}
+              >
+                {acct.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </AuthLayout>
   );
 }

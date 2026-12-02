@@ -1,7 +1,6 @@
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const USERNAME_RE = /^[a-zA-Z0-9_.]{3,20}$/;
-
-export const isEmail = (value) => EMAIL_RE.test(value.trim());
+// Mirrors the rules in backend/src/lib/auth.ts so most mistakes are caught
+// before a round trip. The server still has the final say.
+const USERNAME_RE = /^[A-Za-z0-9_]+$/;
 
 // Returns { score: 0-4, label, checks } for the strength meter.
 export function passwordStrength(password) {
@@ -16,29 +15,24 @@ export function passwordStrength(password) {
   return { score, label, checks };
 }
 
-export function validateLogin({ identifier, password }) {
+export function validateLogin({ username, password }) {
   const errors = {};
-  if (!identifier.trim()) errors.identifier = 'Enter your email or username.';
+  if (!username.trim()) errors.username = 'Enter your username.';
   if (!password) errors.password = 'Enter your password.';
   return errors;
 }
 
-export function validateRegister({ name, username, email, password, confirmPassword }) {
+export function validateRegister({ username, password, confirmPassword }) {
   const errors = {};
-  if (!name.trim()) errors.name = 'Tell us your name.';
-  else if (name.trim().length < 2) errors.name = 'Name must be at least 2 characters.';
+  const name = username.trim();
+  if (!name) errors.username = 'Pick a username.';
+  else if (name.length < 3) errors.username = 'Username must be at least 3 characters.';
+  else if (name.length > 32) errors.username = 'Username must be at most 32 characters.';
+  else if (!USERNAME_RE.test(name)) errors.username = 'Use only letters, numbers and _.';
 
-  if (!username.trim()) errors.username = 'Pick a username.';
-  else if (!USERNAME_RE.test(username.trim()))
-    errors.username = '3–20 characters: letters, numbers, dots or underscores.';
-
-  if (!email.trim()) errors.email = 'Enter your email.';
-  else if (!isEmail(email)) errors.email = "That doesn't look like a valid email.";
-
-  const { checks } = passwordStrength(password);
   if (!password) errors.password = 'Create a password.';
-  else if (!checks.length) errors.password = 'Use at least 8 characters.';
-  else if (!checks.number && !checks.symbol) errors.password = 'Add a number or symbol.';
+  else if (password.length < 8) errors.password = 'Use at least 8 characters.';
+  else if (password.length > 72) errors.password = 'Use at most 72 characters.';
 
   if (!confirmPassword) errors.confirmPassword = 'Confirm your password.';
   else if (confirmPassword !== password) errors.confirmPassword = "Passwords don't match.";

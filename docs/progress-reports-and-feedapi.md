@@ -55,8 +55,8 @@ activity, in date order.
 
 ## GET /api/feed
 
-Returns HTTP 200 with `{"posts":[...]}`, newest posts first. Each post has
-`id`, `authorId`, `missionId`, `kind`, `body`, and `createdAt`. If no accepted
+Returns HTTP 200 with `{"posts":[...]}`, newest posts first. The feed includes your own posts and accepted friends’ posts (up to 100). Each post has
+`id`, `authorId`, `authorUsername`, `missionId`, `kind`, `body`, and `createdAt`. If neither you nor any accepted
 friends have posted, the response is `{"posts":[]}`.
 
 When `PATCH /api/tasks/:id` marks the last open task in a mission DONE, the

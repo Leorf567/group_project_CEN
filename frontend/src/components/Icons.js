@@ -63,3 +63,33 @@ export const UsersIcon = (p) => (
 export const TargetIcon = (p) => (
   <svg {...base} {...p}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></svg>
 );
+export const PlusIcon = (p) => (
+  <svg {...base} {...p}><path d="M12 5v14M5 12h14" /></svg>
+);
+export const SearchIcon = (p) => (
+  <svg {...base} {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+);
+export const SendIcon = (p) => (
+  <svg {...base} {...p}><path d="M21 3 10 14" /><path d="m21 3-7 18-4-7-7-4 18-7Z" /></svg>
+);
+export const TrophyIcon = (p) => (
+  <svg {...base} {...p}><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" /><path d="M8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3M12 13v4M8 20h8M10 17h4" /></svg>
+);
+export const DownloadIcon = (p) => (
+  <svg {...base} {...p}><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+);
+export const ChevronLeftIcon = (p) => (
+  <svg {...base} {...p}><path d="m15 6-6 6 6 6" /></svg>
+);
+export const ChevronRightIcon = (p) => (
+  <svg {...base} {...p}><path d="m9 6 6 6-6 6" /></svg>
+);
+export const RefreshIcon = (p) => (
+  <svg {...base} {...p}><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" /><path d="M4 4v4h4" /><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" /><path d="M20 20v-4h-4" /></svg>
+);
+export const FeedIcon = (p) => (
+  <svg {...base} {...p}><path d="M4 5h16M4 12h16M4 19h10" /></svg>
+);
+export const XIcon = (p) => (
+  <svg {...base} {...p}><path d="M6 6l12 12M18 6 6 18" /></svg>
+);
