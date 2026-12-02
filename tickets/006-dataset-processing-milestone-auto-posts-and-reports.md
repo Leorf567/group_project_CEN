@@ -1,7 +1,7 @@
 ---
 id: 006
 title: Dataset processing, milestone auto-posts and reports
-status: in-progress
+status: done
 assignee: nickdevito22
 issue: 13
 ---
