@@ -1,7 +1,7 @@
 ---
 id: 003
 title: Missions and client network layer
-status: in-progress
+status: done
 assignee: nickdevito22
 issue: 6
 ---
