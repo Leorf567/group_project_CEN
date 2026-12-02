@@ -1,7 +1,7 @@
 ---
 id: 004
 title: Kanban board and local sync
-status: in-progress
+status: done
 assignee: refloow-0
 issue: 7
 ---
