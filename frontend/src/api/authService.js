@@ -1,184 +1,139 @@
-// Mock auth service backed by localStorage.
+// Client for the backend auth API (backend/src/app/api/auth, backend/src/app/api/me).
 //
-// This stands in for the real backend until it exists. Every function is async
-// and returns/throws the same shapes the real API should, so swapping this file
-// for fetch() calls won't require touching any components.
-//
-// NOTE: passwords are stored in plain text here because this is a local mock.
-// The real backend must hash them (bcrypt/argon2) and never send them back.
+// User shape from the API: { id, username, role }. Errors come back as
+// { error: "..." }; a 401 means the token is missing, expired or revoked.
 
-const USERS_KEY = 'momentum.users';
-const SESSION_KEY = 'momentum.session';
-const NETWORK_DELAY_MS = 450;
+export const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+
+const TOKEN_KEY = 'momentum.token';
 
 export const ROLES = { ADMIN: 'admin', MEMBER: 'member' };
 
-const SEED_USERS = [
-  {
-    id: 'u_admin',
-    name: 'Ada Admin',
-    username: 'admin',
-    email: 'admin@momentum.dev',
-    password: 'Admin123!',
-    role: ROLES.ADMIN,
-    bio: 'Keeps the lights on.',
-    createdAt: '2026-09-01T12:00:00.000Z',
-  },
-  {
-    id: 'u_member',
-    name: 'Max Member',
-    username: 'member',
-    email: 'member@momentum.dev',
-    password: 'Member123!',
-    role: ROLES.MEMBER,
-    bio: 'Shipping one ticket at a time.',
-    createdAt: '2026-09-15T12:00:00.000Z',
-  },
-];
-
-export class AuthError extends Error {
-  constructor(message, field) {
+export class ApiError extends Error {
+  constructor(message, status, field) {
     super(message);
-    this.name = 'AuthError';
-    this.field = field; // form field the error belongs to, if any
+    this.name = 'ApiError';
+    this.status = status;
+    this.field = field; // form field the error belongs to, if we can tell
   }
 }
 
-const delay = (ms = NETWORK_DELAY_MS) => new Promise((resolve) => setTimeout(resolve, ms));
+// --- token storage: localStorage for "keep me signed in", else this tab only ---
 
-function readJSON(storage, key) {
+function storages() {
   try {
-    const raw = storage.getItem(key);
-    return raw ? JSON.parse(raw) : null;
+    return [localStorage, sessionStorage];
   } catch {
-    return null;
+    return [];
   }
 }
 
-function writeJSON(storage, key, value) {
+export function getToken() {
+  for (const s of storages()) {
+    try {
+      const token = s.getItem(TOKEN_KEY);
+      if (token) return token;
+    } catch {
+      // storage blocked; act signed out
+    }
+  }
+  return null;
+}
+
+function saveToken(token, remember) {
+  clearToken();
   try {
-    storage.setItem(key, JSON.stringify(value));
+    (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
   } catch {
-    // Storage full or blocked (private mode); the session just won't persist.
+    // storage blocked; the session lasts until the page reloads
   }
 }
 
-function loadUsers() {
-  const users = readJSON(localStorage, USERS_KEY);
-  if (Array.isArray(users)) return users;
-  writeJSON(localStorage, USERS_KEY, SEED_USERS);
-  return [...SEED_USERS];
+function clearToken() {
+  for (const s of storages()) {
+    try {
+      s.removeItem(TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+  }
 }
 
-const saveUsers = (users) => writeJSON(localStorage, USERS_KEY, users);
+// --- requests ---
 
-// Never hand the password to the UI.
-function toPublicUser({ password, ...user }) {
+// Which form field a backend message is about, so the UI can show it inline.
+function fieldFor(message) {
+  if (/username/i.test(message)) return 'username';
+  if (/password/i.test(message)) return 'password';
+  return undefined;
+}
+
+export async function request(path, { method = 'GET', body, auth = true } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const token = auth ? getToken() : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let res;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Can't reach the server. Check that the backend is running.", 0);
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message = data.error || `Request failed (${res.status})`;
+    throw new ApiError(message, res.status, res.status === 401 ? undefined : fieldFor(message));
+  }
+  return data;
+}
+
+// --- auth ---
+
+export async function login({ username, password, remember = false }) {
+  const { token, user } = await request('/api/auth/login', {
+    method: 'POST',
+    body: { username: username.trim(), password },
+    auth: false,
+  });
+  saveToken(token, remember);
   return user;
 }
 
-function readSession() {
-  return readJSON(localStorage, SESSION_KEY) || readJSON(sessionStorage, SESSION_KEY);
-}
-
-function startSession(userId, remember) {
-  const session = { userId, token: `mock.${userId}.${Date.now().toString(36)}` };
-  writeJSON(remember ? localStorage : sessionStorage, SESSION_KEY, session);
-  return session;
-}
-
-function clearSession() {
-  try {
-    localStorage.removeItem(SESSION_KEY);
-    sessionStorage.removeItem(SESSION_KEY);
-  } catch {
-    // ignore
-  }
-}
-
-export async function login({ identifier, password, remember = false }) {
-  await delay();
-  const needle = identifier.trim().toLowerCase();
-  const user = loadUsers().find(
-    (u) => u.email.toLowerCase() === needle || u.username.toLowerCase() === needle
-  );
-  if (!user || user.password !== password) {
-    throw new AuthError('Incorrect email/username or password.');
-  }
-  startSession(user.id, remember);
-  return toPublicUser(user);
-}
-
-export async function register({ name, username, email, password }) {
-  await delay();
-  const users = loadUsers();
-  if (users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase())) {
-    throw new AuthError('An account with this email already exists.', 'email');
-  }
-  if (users.some((u) => u.username.toLowerCase() === username.trim().toLowerCase())) {
-    throw new AuthError('That username is taken.', 'username');
-  }
-  const user = {
-    id: `u_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    name: name.trim(),
-    username: username.trim(),
-    email: email.trim(),
-    password,
-    // Self-registration always creates members; admins are promoted by an admin.
-    role: ROLES.MEMBER,
-    bio: '',
-    createdAt: new Date().toISOString(),
-  };
-  saveUsers([...users, user]);
-  startSession(user.id, true);
-  return toPublicUser(user);
+// The API creates the account without signing in, so log in straight after.
+export async function register({ username, password }) {
+  await request('/api/auth/register', {
+    method: 'POST',
+    body: { username: username.trim(), password },
+    auth: false,
+  });
+  return login({ username, password, remember: true });
 }
 
 export async function logout() {
-  await delay(150);
-  clearSession();
+  try {
+    if (getToken()) await request('/api/auth/logout', { method: 'POST' });
+  } catch {
+    // already expired or server down: signing out locally is what matters
+  } finally {
+    clearToken();
+  }
 }
 
+// Restores the session from a saved token; null if there isn't a valid one.
 export async function getCurrentUser() {
-  await delay(200);
-  const session = readSession();
-  if (!session) return null;
-  const user = loadUsers().find((u) => u.id === session.userId);
-  if (!user) {
-    clearSession();
+  if (!getToken()) return null;
+  try {
+    const { user } = await request('/api/me');
+    return user;
+  } catch (err) {
+    if (err.status === 401) clearToken();
+    else throw err;
     return null;
   }
-  return toPublicUser(user);
-}
-
-export async function updateProfile(userId, changes) {
-  await delay();
-  const users = loadUsers();
-  const index = users.findIndex((u) => u.id === userId);
-  if (index === -1) throw new AuthError('Your session has expired. Please sign in again.');
-  const allowed = { name: changes.name?.trim(), bio: changes.bio?.trim() ?? '' };
-  if (!allowed.name) throw new AuthError('Name is required.', 'name');
-  users[index] = { ...users[index], ...allowed };
-  saveUsers(users);
-  return toPublicUser(users[index]);
-}
-
-// Admin-only in the real API (the server must check the role, not just the UI).
-export async function listUsers() {
-  await delay(300);
-  return loadUsers().map(toPublicUser);
-}
-
-export async function setUserRole(userId, role) {
-  await delay(300);
-  const users = loadUsers();
-  const user = users.find((u) => u.id === userId);
-  if (!user) throw new AuthError('User not found.');
-  if (role === ROLES.MEMBER && user.role === ROLES.ADMIN &&
-      users.filter((u) => u.role === ROLES.ADMIN).length === 1) {
-    throw new AuthError('There must be at least one admin.');
-  }
-  user.role = role;
-  saveUsers(users);
-  return toPublicUser(user);
 }

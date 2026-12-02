@@ -14,6 +14,7 @@ export function AuthProvider({ children }) {
     authService
       .getCurrentUser()
       .then((current) => !cancelled && setUser(current))
+      .catch(() => {}) // server unreachable: treat as signed out, login will say why
       .finally(() => !cancelled && setInitializing(false));
     return () => {
       cancelled = true;
@@ -40,15 +41,6 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
-  const updateProfile = useCallback(
-    async (changes) => {
-      const updated = await authService.updateProfile(user.id, changes);
-      setUser(updated);
-      return updated;
-    },
-    [user]
-  );
-
   const value = useMemo(
     () => ({
       user,
@@ -58,9 +50,8 @@ export function AuthProvider({ children }) {
       login,
       register,
       logout,
-      updateProfile,
     }),
-    [user, initializing, justRegistered, login, register, logout, updateProfile]
+    [user, initializing, justRegistered, login, register, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

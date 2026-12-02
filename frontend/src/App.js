@@ -5,7 +5,10 @@ import { GuestOnly, RequireAuth } from './components/RouteGuards';
 import { AuthProvider } from './context/AuthContext';
 import { ROLES } from './api/authService';
 import Admin from './pages/Admin';
+import Board from './pages/Board';
 import Dashboard from './pages/Dashboard';
+import Feed from './pages/Feed';
+import Friends from './pages/Friends';
 import Login from './pages/Login';
 import NotFound from './pages/NotFound';
 import Profile from './pages/Profile';
@@ -27,6 +30,10 @@ export function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/board" element={<Board />} />
+          <Route path="/board/:missionId" element={<Board />} />
+          <Route path="/feed" element={<Feed />} />
+          <Route path="/friends" element={<Friends />} />
           <Route path="/profile" element={<Profile />} />
           <Route element={<RequireAuth role={ROLES.ADMIN} />}>
             <Route path="/admin" element={<Admin />} />

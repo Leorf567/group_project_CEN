@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import FormField from '../components/FormField';
-import { AlertIcon, AtIcon, LockIcon, MailIcon, UserIcon } from '../components/Icons';
+import { AlertIcon, AtIcon, LockIcon } from '../components/Icons';
 import PasswordStrength from '../components/PasswordStrength';
 import { useAuth } from '../context/AuthContext';
 import { validateRegister } from '../utils/validation';
 
-const EMPTY = { name: '', username: '', email: '', password: '', confirmPassword: '' };
+const EMPTY = { username: '', password: '', confirmPassword: '' };
 
 export default function Register() {
   const { register } = useAuth();
@@ -65,11 +65,15 @@ export default function Register() {
       )}
 
       <form className="form" onSubmit={handleSubmit} noValidate>
-        <div className="form__row">
-          <FormField label="Full name" icon={UserIcon} autoComplete="name" placeholder="Jordan Lee" autoFocus {...field('name')} />
-          <FormField label="Username" icon={AtIcon} autoComplete="username" placeholder="jordan.lee" {...field('username')} />
-        </div>
-        <FormField label="Email" icon={MailIcon} type="email" autoComplete="email" placeholder="you@example.com" {...field('email')} />
+        <FormField
+          label="Username"
+          icon={AtIcon}
+          autoComplete="username"
+          placeholder="jordan_lee"
+          hint="3–32 characters: letters, numbers and _"
+          autoFocus
+          {...field('username')}
+        />
         <div>
           <FormField
             label="Password"
@@ -94,7 +98,7 @@ export default function Register() {
           {submitting ? <><span className="spinner" /> Creating account…</> : 'Create account'}
         </button>
         <p className="form__fineprint">
-          New accounts start as <strong>members</strong>. An admin can grant admin access later.
+          New accounts start as <strong>members</strong>. Admin accounts are set up by the team.
         </p>
       </form>
     </AuthLayout>

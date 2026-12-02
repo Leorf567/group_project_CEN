@@ -18,6 +18,10 @@
   --shadow: 0 1px 3px rgba(23, 21, 43, 0.06), 0 12px 32px -12px rgba(23, 21, 43, 0.14);
   --radius: 12px;
   --radius-lg: 18px;
+  /* chart marks, validated for colorblind separation and 3:1 contrast on --surface */
+  --chart-progress: #6d4dff;
+  --chart-done: #1f9a66;
+  --chart-track: #e4e2ee;
   color-scheme: light;
 }
 
@@ -37,6 +41,9 @@
     --ring: 0 0 0 4px rgba(139, 112, 255, 0.3);
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 16px 40px -16px rgba(0, 0, 0, 0.6);
+    --chart-progress: #8b70ff;
+    --chart-done: #27a570;
+    --chart-track: #2c2946;
     color-scheme: dark;
   }
 }
@@ -86,6 +93,7 @@ a:hover {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
   color: inherit;

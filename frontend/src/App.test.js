@@ -1,9 +1,58 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes, ROUTER_FUTURE } from './App';
 import { AuthProvider } from './context/AuthContext';
 import { passwordStrength, validateRegister } from './utils/validation';
+
+// In-memory stand-in for the backend auth routes, matching their JSON shapes.
+function fakeApi() {
+  const users = [
+    { id: 1, username: 'admin_reda', password: 'zebitans123', role: 'admin' },
+    { id: 2, username: 'nick', password: 'zebitans123', role: 'member' },
+  ];
+  const tokens = new Map();
+  const json = (status, body) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
+  const pub = ({ id, username, role }) => ({ id, username, role });
+
+  const handler = jest.fn((url, { method = 'GET', headers = {}, body } = {}) => {
+    const path = new URL(url).pathname;
+    const data = body ? JSON.parse(body) : {};
+    const token = headers.Authorization?.replace('Bearer ', '');
+
+    if (path === '/api/auth/login' && method === 'POST') {
+      const user = users.find((u) => u.username.toLowerCase() === data.username.toLowerCase());
+      if (!user || user.password !== data.password) return json(401, { error: 'Invalid username or password' });
+      const t = `tok-${user.id}-${tokens.size}`;
+      tokens.set(t, user);
+      return json(200, { token: t, expiresAt: new Date().toISOString(), user: pub(user) });
+    }
+    if (path === '/api/auth/register' && method === 'POST') {
+      if (users.some((u) => u.username.toLowerCase() === data.username.toLowerCase()))
+        return json(409, { error: 'Username already taken' });
+      const user = { id: users.length + 1, ...data, role: 'member' };
+      users.push(user);
+      return json(201, { user: pub(user) });
+    }
+    if (!tokens.has(token)) return json(401, { error: 'You need to log in' });
+    if (path === '/api/me') return json(200, { user: pub(tokens.get(token)) });
+    if (path === '/api/auth/logout') {
+      tokens.delete(token);
+      return json(200, { ok: true });
+    }
+    return json(404, { error: 'Not found' });
+  });
+  return { handler, users };
+}
+
+let api;
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  api = fakeApi();
+  global.fetch = api.handler;
+});
 
 function renderAt(path) {
   return render(
@@ -15,91 +64,118 @@ function renderAt(path) {
   );
 }
 
-async function signIn(identifier, password) {
-  renderAt('/login');
-  userEvent.type(await screen.findByLabelText(/email or username/i), identifier);
+async function signIn(username, password, path = '/login') {
+  const view = renderAt(path);
+  userEvent.type(await screen.findByLabelText(/^username$/i), username);
   userEvent.type(screen.getByLabelText(/^password$/i), password);
   userEvent.click(screen.getByRole('button', { name: /sign in/i }));
+  return view;
 }
 
-beforeEach(() => {
-  localStorage.clear();
-  sessionStorage.clear();
-});
+async function fillRegister(username, password) {
+  renderAt('/register');
+  userEvent.type(await screen.findByLabelText(/^username$/i), username);
+  userEvent.type(screen.getByLabelText(/^password$/i), password);
+  userEvent.type(screen.getByLabelText(/confirm password/i), password);
+  userEvent.click(screen.getByRole('button', { name: /create account/i }));
+}
 
 test('signed-out visitors are sent to the login page', async () => {
   renderAt('/dashboard');
   expect(await screen.findByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
 });
 
-test('login shows field errors when submitted empty', async () => {
+test('login shows field errors when submitted empty, without calling the API', async () => {
   renderAt('/login');
   userEvent.click(await screen.findByRole('button', { name: /sign in/i }));
-  expect(screen.getByText(/enter your email or username/i)).toBeInTheDocument();
+  expect(screen.getByText(/enter your username/i)).toBeInTheDocument();
   expect(screen.getByText(/enter your password/i)).toBeInTheDocument();
+  expect(api.handler).not.toHaveBeenCalled();
 });
 
-test('login rejects a wrong password', async () => {
-  await signIn('member', 'nope');
-  expect(await screen.findByText(/incorrect email\/username or password/i)).toBeInTheDocument();
+test('login shows the server error for a wrong password', async () => {
+  await signIn('nick', 'wrong-password');
+  expect(await screen.findByText(/invalid username or password/i)).toBeInTheDocument();
 });
 
-test('members can sign in and do not see the admin link', async () => {
-  await signIn('member', 'Member123!');
-  expect(await screen.findByText(/good to see you, max/i, {}, { timeout: 2000 })).toBeInTheDocument();
+test('members sign in, the token is saved, and there is no admin link', async () => {
+  await signIn('nick', 'zebitans123');
+  expect(await screen.findByText(/good to see you, nick/i)).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /^admin$/i })).not.toBeInTheDocument();
+  expect(localStorage.getItem('momentum.token')).toMatch(/^tok-2-/);
 });
 
-test('admins see the admin link and the user list', async () => {
-  await signIn('admin', 'Admin123!');
-  userEvent.click(await screen.findByRole('link', { name: /^admin$/i }, { timeout: 2000 }));
-  expect(await screen.findByText('admin@momentum.dev', {}, { timeout: 2000 })).toBeInTheDocument();
-  expect(screen.getByText('member@momentum.dev')).toBeInTheDocument();
+test('admins see the admin link and can open the admin page', async () => {
+  await signIn('admin_reda', 'zebitans123');
+  userEvent.click(await screen.findByRole('link', { name: /^admin$/i }));
+  expect(await screen.findByRole('heading', { name: /admin tools/i })).toBeInTheDocument();
 });
 
-test('a new user can register and lands on the dashboard', async () => {
-  renderAt('/register');
-  userEvent.type(await screen.findByLabelText(/full name/i), 'Jordan Lee');
-  userEvent.type(screen.getByLabelText(/username/i), 'jordan');
-  userEvent.type(screen.getByLabelText(/^email$/i), 'jordan@example.com');
-  userEvent.type(screen.getByLabelText(/^password$/i), 'Sup3rSecret!');
-  userEvent.type(screen.getByLabelText(/confirm password/i), 'Sup3rSecret!');
-  userEvent.click(screen.getByRole('button', { name: /create account/i }));
-  expect(await screen.findByText(/welcome aboard, jordan/i, {}, { timeout: 2000 })).toBeInTheDocument();
-  await waitFor(() => expect(localStorage.getItem('momentum.users')).toMatch(/jordan@example.com/));
+test('a saved token restores the session through /api/me', async () => {
+  const first = await signIn('nick', 'zebitans123');
+  await screen.findByText(/good to see you, nick/i);
+  const token = localStorage.getItem('momentum.token');
+  first.unmount();
+
+  renderAt('/profile');
+  expect(await screen.findByRole('heading', { name: '@nick' })).toBeInTheDocument();
+  const meCall = api.handler.mock.calls.find(([url]) => url.endsWith('/api/me'));
+  expect(meCall[1].headers.Authorization).toBe(`Bearer ${token}`);
 });
 
-test('registering with a taken email shows the error on that field', async () => {
-  renderAt('/register');
-  userEvent.type(await screen.findByLabelText(/full name/i), 'Copy Cat');
-  userEvent.type(screen.getByLabelText(/username/i), 'copycat');
-  userEvent.type(screen.getByLabelText(/^email$/i), 'member@momentum.dev');
-  userEvent.type(screen.getByLabelText(/^password$/i), 'Sup3rSecret!');
-  userEvent.type(screen.getByLabelText(/confirm password/i), 'Sup3rSecret!');
-  userEvent.click(screen.getByRole('button', { name: /create account/i }));
-  expect(await screen.findByText(/already exists/i, {}, { timeout: 2000 })).toBeInTheDocument();
+test('an expired token sends the user back to login and is cleared', async () => {
+  localStorage.setItem('momentum.token', 'expired');
+  renderAt('/dashboard');
+  expect(await screen.findByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
+  expect(localStorage.getItem('momentum.token')).toBeNull();
+});
+
+test('after signing in, users return to the page they originally asked for', async () => {
+  await signIn('nick', 'zebitans123', '/profile');
+  expect(await screen.findByRole('heading', { name: /^account$/i })).toBeInTheDocument();
+});
+
+test('a new user can register, gets signed in and lands on the dashboard', async () => {
+  await fillRegister('jordan_lee', 'Sup3rSecret!');
+  expect(await screen.findByText(/welcome aboard, jordan_lee/i)).toBeInTheDocument();
+  expect(api.users.map((u) => u.username)).toContain('jordan_lee');
+});
+
+test('registering a taken username shows the server error on that field', async () => {
+  await fillRegister('Nick', 'Sup3rSecret!');
+  expect(await screen.findByText('Username already taken')).toBeInTheDocument();
+  expect(screen.getByLabelText(/^username$/i)).toHaveAttribute('aria-invalid', 'true');
+});
+
+test('logging out revokes the token on the server', async () => {
+  await signIn('nick', 'zebitans123');
+  userEvent.click(await screen.findByRole('button', { name: /account menu/i }));
+  userEvent.click(screen.getByRole('menuitem', { name: /log out/i }));
+  expect(await screen.findByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
+  expect(api.handler.mock.calls.some(([url]) => url.endsWith('/api/auth/logout'))).toBe(true);
+  expect(localStorage.getItem('momentum.token')).toBeNull();
+});
+
+test('an unreachable server shows a clear message', async () => {
+  global.fetch = jest.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+  await signIn('nick', 'zebitans123');
+  expect(await screen.findByText(/can't reach the server/i)).toBeInTheDocument();
 });
 
 describe('validation', () => {
-  test('flags mismatched passwords and bad emails', () => {
-    const errors = validateRegister({
-      name: 'A B', username: 'ab_c', email: 'nope', password: 'abcdefg1', confirmPassword: 'x',
+  test('matches the backend username and password rules', () => {
+    expect(validateRegister({ username: 'ab', password: 'x', confirmPassword: 'y' })).toEqual({
+      username: expect.any(String),
+      password: expect.any(String),
+      confirmPassword: expect.any(String),
     });
-    expect(errors.email).toBeDefined();
-    expect(errors.confirmPassword).toBeDefined();
-    expect(errors.password).toBeUndefined();
+    expect(validateRegister({ username: 'jordan.lee', password: 'abcdefgh', confirmPassword: 'abcdefgh' }).username)
+      .toMatch(/letters, numbers and _/);
+    expect(validateRegister({ username: 'jordan_lee', password: 'abcdefgh', confirmPassword: 'abcdefgh' })).toEqual({});
   });
 
   test('scores password strength', () => {
     expect(passwordStrength('').score).toBe(0);
     expect(passwordStrength('Sup3rSecret!').score).toBe(4);
   });
-});
-
-test('after signing in, users return to the page they originally asked for', async () => {
-  renderAt('/profile');
-  userEvent.type(await screen.findByLabelText(/email or username/i), 'member');
-  userEvent.type(screen.getByLabelText(/^password$/i), 'Member123!');
-  userEvent.click(screen.getByRole('button', { name: /sign in/i }));
-  expect(await screen.findByRole('heading', { name: /edit profile/i }, { timeout: 2000 })).toBeInTheDocument();
 });
