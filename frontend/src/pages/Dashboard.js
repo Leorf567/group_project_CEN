@@ -33,7 +33,7 @@ export function dailySeries(completions, from, to) {
   return days.slice(-MAX_DAYS);
 }
 
-function StatTile({ label, value, sub, tone }) {
+export function StatTile({ label, value, sub, tone }) {
   return (
     <div className={`stat ${tone ? `stat--${tone}` : ''}`}>
       <span className="stat__label">{label}</span>
@@ -43,7 +43,7 @@ function StatTile({ label, value, sub, tone }) {
   );
 }
 
-function CompletionChart({ series }) {
+export function CompletionChart({ series }) {
   const [hover, setHover] = useState(null);
   const max = Math.max(1, ...series.map((d) => d.completed));
   const total = series.reduce((sum, d) => sum + d.completed, 0);

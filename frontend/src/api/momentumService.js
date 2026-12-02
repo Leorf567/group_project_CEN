@@ -1,6 +1,7 @@
-// Client for the missions, tasks, friends, feed and progress routes.
+// Client for the missions, tasks, friends, feed, progress and admin routes.
 // Request/response shapes are documented in docs/missions-and-tasks-api.md,
-// docs/progress-reports-and-feedapi.md and docs/friends-and-feed-api.md.
+// docs/progress-reports-and-feedapi.md, docs/friends-and-feed-api.md and
+// docs/admin-analytics-api.md.
 
 import { request } from './client';
 
@@ -63,3 +64,8 @@ export async function downloadReport(missionId) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// --- admin ---
+
+// app-wide totals; the API answers 403 for anyone who isn't an admin
+export const getAdminAnalytics = () => request('/api/admin/analytics');

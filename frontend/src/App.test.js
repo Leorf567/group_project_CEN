@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes, ROUTER_FUTURE } from './App';
@@ -14,6 +14,14 @@ function fakeApi() {
   const tokens = new Map();
   const json = (status, body) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
   const pub = ({ id, username, role }) => ({ id, username, role });
+  // same shape as GET /api/admin/analytics (docs/admin-analytics-api.md)
+  const analytics = {
+    users: { total: 3, admins: 1, members: 2, newLast7Days: 1 },
+    missions: { total: 2, shared: 1 },
+    tasks: { total: 5, counts: { TODO: 2, IN_PROGRESS: 1, DONE: 2 } },
+    social: { friendships: 1, pendingRequests: 0, posts: 4, milestones: 1, postsLast7Days: 2 },
+    completions: [{ day: new Date().toISOString().slice(0, 10), completed: 2 }],
+  };
 
   const handler = jest.fn((url, { method = 'GET', headers = {}, body } = {}) => {
     const path = new URL(url).pathname;
@@ -39,6 +47,10 @@ function fakeApi() {
     if (path === '/api/auth/logout') {
       tokens.delete(token);
       return json(200, { ok: true });
+    }
+    if (path === '/api/admin/analytics') {
+      if (tokens.get(token).role !== 'admin') return json(403, { error: 'Admins only' });
+      return json(200, analytics);
     }
     return json(404, { error: 'Not found' });
   });
@@ -105,10 +117,24 @@ test('members sign in, the token is saved, and there is no admin link', async ()
   expect(localStorage.getItem('momentum.token')).toMatch(/^tok-2-/);
 });
 
-test('admins see the admin link and can open the admin page', async () => {
+test('admins see the admin link and the app-wide analytics', async () => {
   await signIn('admin_reda', 'zebitans123');
   userEvent.click(await screen.findByRole('link', { name: /^admin$/i }));
   expect(await screen.findByRole('heading', { name: /admin tools/i })).toBeInTheDocument();
+
+  const totals = await screen.findByRole('region', { name: 'App totals' });
+  expect(within(totals).getByText('Users').nextSibling).toHaveTextContent('3');
+  expect(within(totals).getByText('Tasks').nextSibling).toHaveTextContent('5');
+  expect(within(totals).getByText('1 admin, 2 members')).toBeInTheDocument();
+  const byStatus = screen.getByRole('region', { name: 'Tasks by status' });
+  expect(within(byStatus).getByText('Done').nextSibling).toHaveTextContent('2');
+});
+
+test('members are kept out of the admin page', async () => {
+  await signIn('nick', 'zebitans123', '/admin');
+  expect(await screen.findByText(/good to see you, nick/i)).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /admin tools/i })).not.toBeInTheDocument();
+  expect(api.handler.mock.calls.some(([url]) => url.endsWith('/api/admin/analytics'))).toBe(false);
 });
 
 test('a saved token restores the session through /api/me', async () => {
