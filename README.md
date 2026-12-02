@@ -88,6 +88,10 @@ development only.
 
 Anyone who signs up through the app is a member.
 
+To get the one-click demo-account buttons on the login page, copy
+`frontend/.env.example` to `frontend/.env.local` and set `REACT_APP_DEMO_PASSWORD`
+to the same value as `SEED_PASSWORD`.
+
 ## Using one central database
 
 To run Momentum on several machines against the same database, set `DATABASE_URL`
@@ -106,6 +110,11 @@ Every route under `/api` needs an `Authorization: Bearer <token>` header, except
 
 With a token: `POST /api/auth/logout` ends the session and `GET /api/me` returns the
 current user.
+
+The other routes are documented next to the code:
+[missions and tasks](docs/missions-and-tasks-api.md),
+[progress, reports and milestones](docs/progress-reports-and-feedapi.md) and
+[friends, posts and feed](docs/friends-and-feed-api.md).
 
 ## Team
 

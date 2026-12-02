@@ -7,6 +7,7 @@ const PUBLIC_ROUTES = ["/api/health", "/api/auth/register", "/api/auth/login"];
 function corsHeaders(): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": process.env.FRONTEND_ORIGIN || "http://localhost:3000",
+    "Access-Control-Expose-Headers": "Content-Disposition",
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Access-Control-Max-Age": "600",
