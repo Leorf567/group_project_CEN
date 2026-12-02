@@ -113,8 +113,9 @@ current user.
 
 The other routes are documented next to the code:
 [missions and tasks](docs/missions-and-tasks-api.md),
-[progress, reports and milestones](docs/progress-reports-and-feedapi.md) and
-[friends, posts and feed](docs/friends-and-feed-api.md).
+[progress, reports and milestones](docs/progress-reports-and-feedapi.md),
+[friends, posts and feed](docs/friends-and-feed-api.md) and
+[admin analytics](docs/admin-analytics-api.md).
 
 ## Team
 
