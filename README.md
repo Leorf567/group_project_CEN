@@ -88,6 +88,10 @@ development only.
 
 Anyone who signs up through the app is a member.
 
+To get the one-click demo-account buttons on the login page, copy
+`frontend/.env.example` to `frontend/.env.local` and set `REACT_APP_DEMO_PASSWORD`
+to the same value as `SEED_PASSWORD`.
+
 ## Using one central database
 
 To run Momentum on several machines against the same database, set `DATABASE_URL`

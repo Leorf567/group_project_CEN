@@ -6,14 +6,16 @@ import { AlertIcon, AtIcon, LockIcon } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
 import { validateLogin } from '../utils/validation';
 
-// Accounts from `npm run db:seed` (backend/scripts/seed.ts), using the
-// SEED_PASSWORD from backend/.env.example. Hidden in production builds.
+// Accounts from `npm run db:seed` (backend/scripts/seed.ts). Their password is the
+// backend SEED_PASSWORD; set it as REACT_APP_DEMO_PASSWORD in frontend/.env.local to
+// show these buttons, so no password lives in the code. Hidden in production builds.
+const DEMO_PASSWORD = process.env.REACT_APP_DEMO_PASSWORD;
 const DEMO_ACCOUNTS =
-  process.env.NODE_ENV === 'production'
+  process.env.NODE_ENV === 'production' || !DEMO_PASSWORD
     ? []
     : [
-        { label: 'Admin', username: 'admin_reda', password: 'zebitans123' },
-        { label: 'Member', username: 'nick', password: 'zebitans123' },
+        { label: 'Admin', username: 'admin_reda' },
+        { label: 'Member', username: 'nick' },
       ];
 
 export default function Login() {
@@ -111,7 +113,7 @@ export default function Login() {
                 type="button"
                 className="btn btn--ghost btn--sm"
                 onClick={() => {
-                  setForm((f) => ({ ...f, username: acct.username, password: acct.password }));
+                  setForm((f) => ({ ...f, username: acct.username, password: DEMO_PASSWORD }));
                   setErrors({});
                   setFormError('');
                 }}

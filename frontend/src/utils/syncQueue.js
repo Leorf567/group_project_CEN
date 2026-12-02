@@ -61,7 +61,10 @@ export function createSyncQueue({ retryDelays = [1000, 2000, 5000, 10000], delay
     push(job) {
       jobs.push(job);
       emit();
-      drain();
+      drain().catch((err) => {
+        running = false; // don't leave the queue stuck if draining failed
+        console.error(err);
+      });
     },
     status,
     subscribe(fn) {
