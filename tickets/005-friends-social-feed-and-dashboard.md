@@ -1,7 +1,7 @@
 ---
 id: 005
 title: Friends, social feed and dashboard
-status: in-progress
+status: done
 assignee: refloow-0
 issue: 12
 ---
