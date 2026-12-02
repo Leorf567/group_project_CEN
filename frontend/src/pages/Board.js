@@ -17,11 +17,18 @@ import { createSyncQueue } from '../utils/syncQueue';
 let tempCounter = 0;
 
 // One title input with the "Title is required" rule shared by the task and mission forms.
-function TitleForm({ label, placeholder, submitLabel, onSubmit, onCancel, autoFocus }) {
+// focusOnMount moves focus into the input when the form is opened by a click, instead of
+// the autoFocus attribute (which hurts accessibility on page load).
+function TitleForm({ label, placeholder, submitLabel, onSubmit, onCancel, focusOnMount }) {
   const id = useId();
+  const inputRef = useRef(null);
   const [title, setTitle] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (focusOnMount) inputRef.current?.focus();
+  }, [focusOnMount]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -47,11 +54,11 @@ function TitleForm({ label, placeholder, submitLabel, onSubmit, onCancel, autoFo
         <label htmlFor={id} className="sr-only">{label}</label>
         <input
           id={id}
+          ref={inputRef}
           className="field__input"
           placeholder={placeholder}
           value={title}
           maxLength={120}
-          autoFocus={autoFocus}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
           onChange={(e) => {
@@ -325,7 +332,7 @@ export default function Board() {
           <span className="card__icon"><BoardIcon /></span>
           <h1>Create your first mission</h1>
           <p className="muted">A mission is a goal you’re working toward. Break it into tasks on its board.</p>
-          <TitleForm label="Mission title" placeholder="e.g. Ship the Sprint 2 demo" submitLabel="Create mission" onSubmit={addMission} autoFocus />
+          <TitleForm label="Mission title" placeholder="e.g. Ship the Sprint 2 demo" submitLabel="Create mission" onSubmit={addMission} />
         </section>
       </div>
     );
@@ -369,7 +376,7 @@ export default function Board() {
             submitLabel="Create mission"
             onSubmit={addMission}
             onCancel={() => setCreating(false)}
-            autoFocus
+            focusOnMount
           />
         </section>
       )}
