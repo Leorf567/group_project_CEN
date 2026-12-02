@@ -1,7 +1,7 @@
 ---
 id: 007
 title: Admin analytics and task permissions
-status: in-progress
+status: done
 assignee: Leorf567
 issue: 14
 ---
